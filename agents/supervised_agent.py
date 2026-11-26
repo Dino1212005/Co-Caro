@@ -66,6 +66,7 @@ class SupervisedAgent:
         with self.torch.inference_mode():
             logits = self.model(board_tensor)[0]
 
+        logits = logits.clone()
         for row in range(game.size):
             for col in range(game.size):
                 if game.board[row][col] != 0:

@@ -16,7 +16,6 @@ Co-Caro/
 └── models/checkpoints/        # model đã huấn luyện
 ```
 
-`game.py` và `board.py` ở thư mục gốc chỉ giữ vai trò tương thích với các import cũ; code mới nên dùng `core.game` và `core.board`.
 
 ## API mà main.py mong đợi từ game.py
 
@@ -31,8 +30,6 @@ Co-Caro/
 - `legal_actions()`: danh sách `(row, col)` còn trống
 - `make_move(row, col)`: trả về True nếu đi hợp lệ
 - `result()`: None, `"DRAW"`, `"X"` hoặc `"O"`
-
-Hai agent chỉ cần `board`, `current_player` và `legal_actions()`; không sửa bàn cờ khi tính nước đi.
 
 ## Cài đặt và chạy
 

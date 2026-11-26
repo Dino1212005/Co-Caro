@@ -1,4 +1,5 @@
 from agents.search_utils import candidate_moves, copy_board, evaluate_position, wins_at
+from agents.opening_book import opening_book_move
 
 
 class MinimaxAgent:
@@ -7,8 +8,15 @@ class MinimaxAgent:
     def __init__(self, depth=2, candidate_limit=7):
         self.depth = max(1, depth)
         self.candidate_limit = max(2, candidate_limit)
+        self.transposition_table = {}
+        self.transposition_hits = 0
 
     def choose_move(self, game):
+        book_move = opening_book_move(game.board)
+        if book_move is not None:
+            return book_move
+        self.transposition_table = {}
+        self.transposition_hits = 0
         player = game.current_player
         opponent = 3 - player
         board = game.board
@@ -62,12 +70,18 @@ class MinimaxAgent:
         if depth <= 0:
             return evaluate_position(board, root_player)
 
+        key = (tuple(tuple(row) for row in board), current_player, depth)
+        if key in self.transposition_table:
+            self.transposition_hits += 1
+            return self.transposition_table[key]
+
         moves = candidate_moves(board, current_player, self.candidate_limit)
         if not moves:
             return 0
 
         maximizing = current_player == root_player
         value = float("-inf") if maximizing else float("inf")
+        cutoff = False
         for move_row, move_col in moves:
             next_board = copy_board(board)
             next_board[move_row][move_col] = current_player
@@ -88,6 +102,9 @@ class MinimaxAgent:
                 value = min(value, score)
                 beta = min(beta, value)
             if beta <= alpha:
+                cutoff = True
                 break
 
+        if not cutoff:
+            self.transposition_table[key] = value
         return value

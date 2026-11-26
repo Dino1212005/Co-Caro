@@ -47,6 +47,19 @@ Chạy giao diện:
 python main.py
 ```
 
+`--board-size N` là số giao điểm theo mỗi chiều (cũng là số vị trí có thể đặt quân). Vì vậy bàn mặc định 9x9 có 8x8 khoảng vuông giữa các giao điểm. Ví dụ:
+
+```powershell
+# 9x9 giao điểm, tương đương 8x8 khoảng vuông
+python main.py --board-size 9
+
+# 9x9 khoảng vuông, tương đương 10x10 giao điểm
+python main.py --board-size 10
+
+# Bàn lớn hơn: 13x13 giao điểm, 12x12 khoảng vuông
+python main.py --board-size 13
+```
+
 - Nhấn `1`: hai người chơi.
 - Nhấn `2`: người chơi X đấu AI Random cấp 1 (O).
 - Nhấn `3`: người chơi X đấu AI Heuristic cấp 2 (O).
@@ -58,23 +71,33 @@ python main.py
 - Nhấn `R`: chơi lại.
 - Nhấn `ESC`: thoát.
 
-## Huấn luyện AI Supervised
+## Huấn luyện Policy-Value
 
-Policy network học chọn nước đi từ các ván tự sinh do Heuristic làm giáo viên. Chạy lệnh sau tại thư mục dự án để tạo checkpoint mặc định tại `models/checkpoints/caro_policy.pt`:
+Model dùng chung policy trunk với policy head và value head. Chế độ mặc định tự chơi kiểu AlphaZero: MCTS tạo phân phối visit-count làm policy target, kết quả ván tạo value target. Ví dụ:
 
 ```powershell
-python -m training.train --games 50 --epochs 12
+python -m training.train --games 20 --epochs 8 --board-size 11 --iterations 30 --cv-folds 3
 ```
 
-Sau khi huấn luyện, khởi động lại game và chọn chế độ 6. Có thể đổi số ván, số epoch hoặc đường dẫn checkpoint bằng các tham số `--games`, `--epochs` và `--output`. Chế độ này cần PyTorch để dùng checkpoint; nếu PyTorch không khả dụng hoặc chưa có checkpoint, agent tự dùng Heuristic và nhãn chế độ sẽ báo trạng thái tương ứng.
+Quy trình lưu riêng train/validation/test metrics và từng fold cross-validation trong checkpoint. Có thể chọn dữ liệu Heuristic bằng `--mode teacher`; tham số `--board-size`, `--rollout-depth`, `--candidate-limit`, `--iterations` và `--output` điều khiển kích thước bàn/tìm kiếm.
+
+Chạy giao diện với bàn bất kỳ từ 1x1 trở lên bằng `python main.py --board-size 11`. Kích thước trong lệnh train và tournament cũng đếm giao điểm/vị trí đặt quân theo cùng quy ước. Checkpoint chỉ được dùng khi kích thước khớp; nếu không, agent dùng Heuristic.
 
 ## Đấu giải và kiểm thử
 
-Kết quả giải được lưu tại `evaluation/results/latest_tournament.json`. Có thể chạy giải độc lập từ terminal:
+Giải ghi seed từng trận, ma trận đối đầu, win rate với Wilson 95% CI, Elo, độ trễ P50/P95 và trung bình mỗi nước, policy heatmap cùng trace board sau mỗi nước để replay. Chạy 100 ván mỗi cặp trên bàn 11x11:
 
 ```powershell
-python -m evaluation.tournament --games-per-pair 2
+python -m evaluation.tournament --seeds 100 --board-size 11 --output evaluation/results/latest_tournament.json
 ```
+
+Để chạy ablation one-factor-at-a-time cho depth, MCTS iterations, rollout depth và candidate limit:
+
+```powershell
+python -m evaluation.ablation --seeds 100 --depth 1,2,3 --iterations 25,50,100 --rollout-depth 6,12,18 --candidate-limit 5,7,9
+```
+
+Tăng `--seeds` lên đến 1000 để có mẫu lớn hơn. MCTS/minimax cũng có opening book kích thước bất kỳ, minimax transposition table và candidate generation bằng bitmask.
 
 Chạy toàn bộ kiểm thử:
 

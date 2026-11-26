@@ -29,6 +29,8 @@ class SupervisedAgent:
         self.torch, self.model_class = _load_torch()
         self.is_available = self.torch is not None
         self.model = None
+        self.board_size = None
+        self.last_policy = {}
         self.is_trained = False
         self._load_checkpoint()
 
@@ -42,35 +44,46 @@ class SupervisedAgent:
                 map_location="cpu",
                 weights_only=True,
             )
-            if payload.get("board_size") != 9:
+            board_size = int(payload.get("board_size", 9))
+            if board_size < 1:
                 return
-            model = self.model_class(board_size=9)
-            model.load_state_dict(payload["model_state_dict"])
+            model = self.model_class(board_size=board_size)
+            model.load_state_dict(payload["model_state_dict"], strict=False)
             model.eval()
         except (OSError, KeyError, RuntimeError, TypeError, ValueError):
             return
 
         self.model = model
+        self.board_size = board_size
         self.is_trained = True
 
-    def choose_move(self, game):
-        if not game.legal_actions():
-            return None
-        if self.model is None or not self.is_available:
-            return self.teacher.choose_move(game)
+    def policy_distribution(self, game):
+        self.last_policy = {}
+        if self.model is None or game.size != self.board_size:
+            return self.last_policy
 
         from training.dataset import encode_board
 
         features = encode_board(game.board, game.current_player)
         board_tensor = self.torch.tensor([features], dtype=self.torch.float32)
         with self.torch.inference_mode():
-            logits = self.model(board_tensor)[0]
+            output = self.model(board_tensor)
+            logits = output[0][0] if isinstance(output, tuple) else output[0]
+        legal = game.legal_actions()
+        indices = [row * game.size + col for row, col in legal]
+        if not indices:
+            return self.last_policy
+        probabilities = self.torch.softmax(logits[indices], dim=0).tolist()
+        self.last_policy = {
+            move: probability for move, probability in zip(legal, probabilities)
+        }
+        return self.last_policy
 
-        logits = logits.clone()
-        for row in range(game.size):
-            for col in range(game.size):
-                if game.board[row][col] != 0:
-                    logits[row * game.size + col] = float("-inf")
-
-        action = int(self.torch.argmax(logits).item())
-        return divmod(action, game.size)
+    def choose_move(self, game):
+        self.last_policy = {}
+        if not game.legal_actions():
+            return None
+        if self.model is None or not self.is_available or game.size != self.board_size:
+            return self.teacher.choose_move(game)
+        policy = self.policy_distribution(game)
+        return max(policy, key=policy.get) if policy else None

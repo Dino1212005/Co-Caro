@@ -1,3 +1,4 @@
+import argparse
 import json
 import sys
 import threading
@@ -19,6 +20,12 @@ from evaluation.statistics import rank_standings
 # ==============================
 
 pygame.init()
+
+parser = argparse.ArgumentParser(description="Play Caro AI")
+parser.add_argument("--board-size", type=int, default=9)
+BOARD_SIZE = parser.parse_known_args()[0].board_size
+if BOARD_SIZE < 1:
+    raise ValueError("Board size must be positive")
 
 WIDTH = 840
 HEIGHT = 920
@@ -44,10 +51,9 @@ SMALL_FONT = pygame.font.SysFont("segoeui", 15)
 TITLE_FONT = pygame.font.SysFont("georgia", 36, bold=True)
 
 # Kích thước bàn cờ
-BOARD_SIZE = 9
-CELL_SIZE = 70
+CELL_SIZE = max(12, min(70, 530 // max(BOARD_SIZE - 1, 1), 770 // max(BOARD_SIZE - 1, 1)))
 
-START_X = 140
+START_X = (WIDTH - CELL_SIZE * (BOARD_SIZE - 1)) // 2
 START_Y = 245
 
 # Khởi tạo game
@@ -112,7 +118,7 @@ def draw_board():
     SCREEN.fill(BACKGROUND)
 
     draw_text("CARO", TITLE_FONT, INK, 34, 20)
-    draw_text("9x9  |  CHON CHE DO", SMALL_FONT, MUTED, 38, 68)
+    draw_text(f"{BOARD_SIZE}x{BOARD_SIZE} GIAO DIEM  |  CHON CHE DO", SMALL_FONT, MUTED, 38, 68)
     pygame.draw.line(SCREEN, SHADOW, (32, 96), (808, 96), 2)
 
     reset_button = pygame.Rect(642, 28, 112, 46)
@@ -167,8 +173,8 @@ def draw_board():
     board_rect = pygame.Rect(
         START_X - 18,
         START_Y - 18,
-        CELL_SIZE * 8 + 36,
-        CELL_SIZE * 8 + 36,
+        CELL_SIZE * (BOARD_SIZE - 1) + 36,
+        CELL_SIZE * (BOARD_SIZE - 1) + 36,
     )
     pygame.draw.rect(SCREEN, SHADOW, board_rect.move(0, 7), border_radius=12)
     pygame.draw.rect(SCREEN, BOARD_COLOR, board_rect, border_radius=12)
@@ -182,7 +188,7 @@ def draw_board():
             SCREEN,
             GRID,
             (START_X, y),
-            (START_X + CELL_SIZE * 8, y),
+            (START_X + CELL_SIZE * (BOARD_SIZE - 1), y),
             2
         )
 
@@ -190,7 +196,7 @@ def draw_board():
             SCREEN,
             GRID,
             (x, START_Y),
-            (x, START_Y + CELL_SIZE * 8),
+            (x, START_Y + CELL_SIZE * (BOARD_SIZE - 1)),
             2
         )
 
@@ -208,20 +214,21 @@ def draw_board():
 
             if player == 1:
                 # Quân X
+                mark_radius = max(5, int(CELL_SIZE * 0.28))
                 pygame.draw.line(
                     SCREEN,
                     RED,
-                    (x - 20, y - 20),
-                    (x + 20, y + 20),
-                    5
+                    (x - mark_radius, y - mark_radius),
+                    (x + mark_radius, y + mark_radius),
+                    max(2, CELL_SIZE // 14)
                 )
 
                 pygame.draw.line(
                     SCREEN,
                     RED,
-                    (x + 20, y - 20),
-                    (x - 20, y + 20),
-                    5
+                    (x + mark_radius, y - mark_radius),
+                    (x - mark_radius, y + mark_radius),
+                    max(2, CELL_SIZE // 14)
                 )
 
             else:
@@ -230,8 +237,8 @@ def draw_board():
                     SCREEN,
                     BLUE,
                     (x, y),
-                    23,
-                    5
+                    max(5, int(CELL_SIZE * 0.32)),
+                    max(2, CELL_SIZE // 14)
                 )
 
     # Đánh dấu 5 quân chiến thắng
@@ -245,8 +252,8 @@ def draw_board():
                 SCREEN,
                 GREEN,
                 (x, y),
-                29,
-                3
+                max(7, int(CELL_SIZE * 0.42)),
+                max(2, CELL_SIZE // 20)
             )
 
     draw_centered_text(
@@ -302,7 +309,7 @@ def handle_click(pos, reset_button, mode_buttons):
 
     distance = ((mouse_x - x) ** 2 + (mouse_y - y) ** 2) ** 0.5
 
-    if distance <= 30:
+    if distance <= min(30, CELL_SIZE * 0.45):
         game.make_move(row, col)
 
 

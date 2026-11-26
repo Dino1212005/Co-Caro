@@ -25,21 +25,25 @@ def wins_at(board, row, col, player):
 
 
 def candidate_moves(board, player, limit=7):
-    legal = [
-        (row, col)
-        for row in range(len(board))
-        for col in range(len(board[row]))
-        if board[row][col] == 0
-    ]
+    size = len(board)
+    occupied_bits = 0
+    occupied = []
+    for row in range(size):
+        for col in range(len(board[row])):
+            if board[row][col] != 0:
+                occupied_bits |= 1 << (row * size + col)
+                occupied.append((row, col))
+    cell_count = size * len(board[0]) if board else 0
+    empty_bits = ((1 << cell_count) - 1) ^ occupied_bits
+    legal = []
+    while empty_bits:
+        lowest_bit = empty_bits & -empty_bits
+        index = lowest_bit.bit_length() - 1
+        legal.append(divmod(index, size))
+        empty_bits ^= lowest_bit
     if not legal:
         return []
 
-    occupied = [
-        (row, col)
-        for row in range(len(board))
-        for col in range(len(board[row]))
-        if board[row][col] != 0
-    ]
     if not occupied:
         center = (len(board) // 2, len(board[0]) // 2)
         return [center]

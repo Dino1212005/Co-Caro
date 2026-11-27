@@ -31,7 +31,7 @@ WIDTH = 840
 HEIGHT = 920
 
 SCREEN = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("CARO AI 9x9")
+pygame.display.set_caption("Caro AI")
 
 # Màu sắc
 BACKGROUND = (242, 245, 239)
@@ -72,13 +72,14 @@ MODE_MCTS = "mcts"
 MODE_SUPERVISED = "supervised"
 mode = MODE_PVP
 MODE_LABELS = {
-    MODE_PVP: "Hai nguoi choi",
-    MODE_RANDOM: "Nguoi choi vs AI Random",
-    MODE_HEURISTIC: "Nguoi choi vs AI Heuristic",
-    MODE_MINIMAX: "Nguoi choi vs AI Minimax",
-    MODE_MCTS: "Nguoi choi vs AI MCTS",
-    MODE_SUPERVISED: "Nguoi choi vs AI hoc",
+    MODE_PVP: "Human vs Human",
+    MODE_RANDOM: "Human vs Random AI",
+    MODE_HEURISTIC: "Human vs Heuristic AI",
+    MODE_MINIMAX: "Human vs Minimax AI",
+    MODE_MCTS: "Human vs MCTS AI",
+    MODE_SUPERVISED: "Human vs Trained AI",
 }
+menu_open = True
 stats_view = False
 tournament_running = False
 tournament_error = None
@@ -118,13 +119,26 @@ def draw_board():
     SCREEN.fill(BACKGROUND)
 
     draw_text("CARO", TITLE_FONT, INK, 34, 20)
-    draw_text(f"{BOARD_SIZE}x{BOARD_SIZE} GIAO DIEM  |  CHON CHE DO", SMALL_FONT, MUTED, 38, 68)
+    menu_label = "HIDE MENU" if menu_open else "SHOW MENU"
+    draw_text(f"{BOARD_SIZE}x{BOARD_SIZE} BOARD  |  GAME MODES", SMALL_FONT, MUTED, 38, 68)
     pygame.draw.line(SCREEN, SHADOW, (32, 96), (808, 96), 2)
 
-    reset_button = pygame.Rect(642, 28, 112, 46)
+    menu_button = pygame.Rect(270, 28, 130, 46)
+    reset_button = pygame.Rect(408, 28, 110, 46)
+    tournament_button = pygame.Rect(526, 28, 128, 46)
+    stats_button = pygame.Rect(662, 28, 100, 46)
     close_button = pygame.Rect(772, 28, 46, 46)
+    pygame.draw.rect(SCREEN, WHITE, menu_button, border_radius=8)
+    pygame.draw.rect(SCREEN, SHADOW, menu_button, width=1, border_radius=8)
+    draw_centered_text(f"M  {menu_label}", SMALL_FONT, INK, menu_button.center)
     pygame.draw.rect(SCREEN, GREEN, reset_button, border_radius=8)
-    draw_centered_text("Choi lai", FONT, WHITE, reset_button.center)
+    draw_centered_text("R  Restart", SMALL_FONT, WHITE, reset_button.center)
+    pygame.draw.rect(SCREEN, WHITE, tournament_button, border_radius=8)
+    pygame.draw.rect(SCREEN, SHADOW, tournament_button, width=1, border_radius=8)
+    draw_centered_text("T  Tournament", SMALL_FONT, INK, tournament_button.center)
+    pygame.draw.rect(SCREEN, WHITE, stats_button, border_radius=8)
+    pygame.draw.rect(SCREEN, SHADOW, stats_button, width=1, border_radius=8)
+    draw_centered_text("S  Stats", SMALL_FONT, INK, stats_button.center)
 
     close_color = (171, 57, 53) if close_button.collidepoint(pygame.mouse.get_pos()) else RED
     pygame.draw.rect(SCREEN, close_color, close_button, border_radius=8)
@@ -132,42 +146,43 @@ def draw_board():
     pygame.draw.line(SCREEN, WHITE, (center_x - 7, center_y - 7), (center_x + 7, center_y + 7), 3)
     pygame.draw.line(SCREEN, WHITE, (center_x + 7, center_y - 7), (center_x - 7, center_y + 7), 3)
 
-    supervised_label = "6  AI hoc"
+    supervised_label = "6.  Trained AI"
     if not supervised_agent.is_available:
-        supervised_label += " (thieu PyTorch)"
+        supervised_label += " (PyTorch missing)"
     elif not supervised_agent.is_trained:
-        supervised_label += " (chua train)"
+        supervised_label += " (not trained)"
     mode_options = (
-        (MODE_PVP, "1.  Hai nguoi choi"),
-        (MODE_RANDOM, "2.  AI Random"),
-        (MODE_HEURISTIC, "3.  AI Heuristic"),
-        (MODE_MINIMAX, "4. Minimax + Alpha-Beta"),
-        (MODE_MCTS, "5.s  Monte Carlo (MCTS)"),
+        (MODE_PVP, "1.  Human vs Human"),
+        (MODE_RANDOM, "2.  Random AI"),
+        (MODE_HEURISTIC, "3.  Heuristic AI"),
+        (MODE_MINIMAX, "4.  Minimax + Alpha-Beta"),
+        (MODE_MCTS, "5.  Monte Carlo (MCTS)"),
         (MODE_SUPERVISED, supervised_label),
     )
     mode_buttons = {}
-    for index, (mode_value, label) in enumerate(mode_options):
-        column = index % 3
-        row = index // 3
-        button = pygame.Rect(34 + column * 260, 108 + row * 56, 248, 50)
-        selected = mode == mode_value
-        pygame.draw.rect(
-            SCREEN,
-            GREEN if selected else WHITE,
-            button,
-            border_radius=8,
-        )
-        if not selected:
-            pygame.draw.rect(SCREEN, SHADOW, button, width=1, border_radius=8)
-        draw_centered_text(label, SMALL_FONT, WHITE if selected else INK, button.center)
-        mode_buttons[mode_value] = button
+    if menu_open:
+        for index, (mode_value, label) in enumerate(mode_options):
+            column = index % 3
+            row = index // 3
+            button = pygame.Rect(34 + column * 260, 108 + row * 56, 248, 50)
+            selected = mode == mode_value
+            pygame.draw.rect(
+                SCREEN,
+                GREEN if selected else WHITE,
+                button,
+                border_radius=8,
+            )
+            if not selected:
+                pygame.draw.rect(SCREEN, SHADOW, button, width=1, border_radius=8)
+            draw_centered_text(label, SMALL_FONT, WHITE if selected else INK, button.center)
+            mode_buttons[mode_value] = button
 
     if game.game_over:
-        status = "VAN CO" if game.winner == 0 else f"{game.result()} THANG!"
+        status = "DRAW" if game.winner == 0 else f"{game.result()} WINS!"
         status_color = GREEN
     else:
         player_name = "X" if game.current_player == 1 else "O"
-        status = f"LUOT CUA {player_name}"
+        status = f"{player_name} TO MOVE"
         status_color = RED if game.current_player == 1 else BLUE
 
     board_rect = pygame.Rect(
@@ -263,29 +278,48 @@ def draw_board():
         (WIDTH // 2, 802),
     )
     draw_centered_text(
-        "T: Dau giai  |  S: Thong ke  |  R: Choi lai  |  Esc: Thoat",
+        "1-6: Game mode  |  M: Menu  |  R: Restart  |  T: Tournament  |  S: Statistics  |  Esc: Quit",
         SMALL_FONT,
         MUTED,
         (WIDTH // 2, 884),
     )
 
-    if stats_view:
-        draw_stats_overlay()
+    stats_close_button = draw_stats_overlay() if stats_view else None
 
-    return reset_button, close_button, mode_buttons
+    action_buttons = {
+        "menu": menu_button,
+        "restart": reset_button,
+        "tournament": tournament_button,
+        "stats": stats_button,
+        "close": close_button,
+    }
+    return action_buttons, mode_buttons, stats_close_button
 
 
 # ==============================
 # 4. XỬ LÝ CLICK
 # ==============================
 
-def handle_click(pos, reset_button, mode_buttons):
+def handle_click(pos, action_buttons, mode_buttons):
+    global menu_open
 
     mouse_x, mouse_y = pos
 
-    # Click nút chơi lại
-    if reset_button.collidepoint(pos):
+    if action_buttons["menu"].collidepoint(pos):
+        menu_open = not menu_open
+        return
+
+    if action_buttons["restart"].collidepoint(pos):
         game.reset()
+        return
+
+    if action_buttons["tournament"].collidepoint(pos):
+        start_tournament()
+        return
+
+    if action_buttons["stats"].collidepoint(pos):
+        global stats_view
+        stats_view = not stats_view
         return
 
     for mode_value, button in mode_buttons.items():
@@ -363,18 +397,21 @@ def draw_stats_overlay():
 
     panel = pygame.Rect(90, 150, 660, 600)
     pygame.draw.rect(SCREEN, BACKGROUND, panel, border_radius=10)
-    draw_text("KET QUA DAU GIA", TITLE_FONT, INK, 126, 176)
-    draw_text("Bang xep hang AI", FONT, MUTED, 128, 232)
+    draw_text("TOURNAMENT RESULTS", TITLE_FONT, INK, 126, 176)
+    draw_text("AI leaderboard", FONT, MUTED, 128, 232)
+    close_button = pygame.Rect(620, 174, 100, 42)
+    pygame.draw.rect(SCREEN, GREEN, close_button, border_radius=8)
+    draw_centered_text("S  Close", SMALL_FONT, WHITE, close_button.center)
 
     if tournament_running:
-        draw_text("Giai dang dien ra... ket qua se tu cap nhat", FONT, GREEN, 128, 290)
+        draw_text("Tournament in progress...", FONT, GREEN, 128, 290)
     elif tournament_error:
-        draw_text("Khong the chay giai:", FONT, RED, 128, 290)
+        draw_text("Tournament failed:", FONT, RED, 128, 290)
         draw_text(tournament_error[:68], SMALL_FONT, INK, 128, 324)
     elif tournament_result:
         draw_text("AI", SMALL_FONT, MUTED, 132, 284)
-        draw_text("DIEM", SMALL_FONT, MUTED, 410, 284)
-        draw_text("THANG / HOA / THUA", SMALL_FONT, MUTED, 510, 284)
+        draw_text("POINTS", SMALL_FONT, MUTED, 410, 284)
+        draw_text("W / D / L", SMALL_FONT, MUTED, 530, 284)
         for index, (name, stats) in enumerate(
             rank_standings(tournament_result.get("standings", {}))
         ):
@@ -390,11 +427,12 @@ def draw_stats_overlay():
                 y + 4,
             )
         match_count = len(tournament_result.get("matches", []))
-        draw_text(f"So tran: {match_count}  |  Luu tai: {RESULTS_PATH.name}", SMALL_FONT, MUTED, 128, 632)
+        draw_text(f"Matches: {match_count}  |  Saved to: {RESULTS_PATH.name}", SMALL_FONT, MUTED, 128, 632)
     else:
-        draw_text("Chua co ket qua. Nhan T de bat dau giai AI.", FONT, MUTED, 128, 290)
+        draw_text("No results yet. Press T to start a tournament.", FONT, MUTED, 128, 290)
 
-    draw_text("Nhan S de dong bang thong ke", SMALL_FONT, MUTED, 128, 700)
+    draw_text("Press S or click Close to return", SMALL_FONT, MUTED, 128, 700)
+    return close_button
 
 
 # ==============================
@@ -407,7 +445,7 @@ while running:
 
     play_ai_turn()
 
-    reset_button, close_button, mode_buttons = draw_board()
+    action_buttons, mode_buttons, stats_close_button = draw_board()
 
     for event in pygame.event.get():
 
@@ -418,11 +456,13 @@ while running:
         if event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == 1:
                 if stats_view:
+                    if stats_close_button and stats_close_button.collidepoint(event.pos):
+                        stats_view = False
                     continue
-                if close_button.collidepoint(event.pos):
+                if action_buttons["close"].collidepoint(event.pos):
                     running = False
                 else:
-                    handle_click(event.pos, reset_button, mode_buttons)
+                    handle_click(event.pos, action_buttons, mode_buttons)
 
         # Nhấn phím R để chơi lại
         if event.type == pygame.KEYDOWN:
@@ -440,6 +480,8 @@ while running:
                 switch_mode(MODE_MCTS)
             elif event.key == pygame.K_6:
                 switch_mode(MODE_SUPERVISED)
+            elif event.key == pygame.K_m:
+                menu_open = not menu_open
             elif event.key == pygame.K_t:
                 start_tournament()
             elif event.key == pygame.K_s:
